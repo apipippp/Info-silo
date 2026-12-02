@@ -68,7 +68,7 @@ flowchart LR
 
     subgraph ESP["ESP32 DevKit"]
         direction TB
-        P_SENS["GPIO 4 (DHT22)<br/>GPIO 34 (MQ-2 ADC1)<br/>GPIO 16 (TRIG)<br/>GPIO 17 (ECHO via Divider)"]
+        P_SENS["GPIO 4 (DHT22)<br/>GPIO 34 (MQ-2 ADC1)<br/>GPIO 16 (TRIG)<br/>GPIO 17 (ECHO)"]
         P_ACT["GPIO 25 (L298N ENA PWM)<br/>GPIO 26 (L298N IN1)<br/>GPIO 27 (L298N IN2)<br/>GPIO 19 (Relay Kipas NC)<br/>GPIO 18 (Servo Vent)<br/>GPIO 23 (Servo Reject)"]
         P_UI["GPIO 21 (LCD SDA)<br/>GPIO 22 (LCD SCL)<br/>GPIO 13 (LED Hijau)<br/>GPIO 14 (LED Merah)"]
         P_UART["GPIO 32 (RX2)<br/>GPIO 33 (TX2)<br/>GND"]
@@ -90,7 +90,7 @@ flowchart LR
 
     DHT --> P_SENS
     MQ --> P_SENS
-    US -->|"ECHO lewat R 1k:2k"| P_SENS
+    US --> P_SENS
 
     P_ACT --> L298
     P_ACT --> REL
@@ -110,10 +110,10 @@ flowchart LR
 
 | Kelompok | Komponen | Pin Komponen | Pin ESP32 | Sumber VCC | Catatan Teknis |
 |---|---|---|:---:|:---:|---|
-| **Sensor** | **DHT22** | `DATA` | **GPIO 4** | 3.3V ESP32 / 5V SD2 | Jika pakai DHT22 4-pin polos, pasang pull-up `4.7 kΩ` ke `3.3V` |
-| **Sensor** | **MQ-2 Gas** | `A0` (Analog Out) | **GPIO 34** | **5V Step-Down 2** | `ADC1_CH6` (input-only, 12-bit, `ADC_11db`); jangan ambil 5V dari USB ESP32 karena heater menarik ~150 mA |
-| **Sensor** | **HC-SR04** | `TRIG` | **GPIO 16** | **5V Step-Down 2** | Output pulsa pemicu `10 µs` |
-| **Sensor** | **HC-SR04** | `ECHO` | **GPIO 17** | **5V Step-Down 2** | **WAJIB Voltage Divider** `1 kΩ` (seri dari ECHO) + `2 kΩ` (ke GND) → titik tengah ke `GPIO 17` (~3.33V) |
+| **Sensor** | **DHT22** | `DATA` | **GPIO 4** | 3.3V ESP32 / 5V SD2 | Langsung ke `GPIO 4` tanpa resistor eksternal (modul sudah memiliki pull-up internal) |
+| **Sensor** | **MQ-2 Gas** | `A0` (Analog Out) | **GPIO 34** | **5V Step-Down 2** | Langsung ke `GPIO 34` (`ADC1_CH6`, input-only, 12-bit, `ADC_11db`); VCC wajib dari 5V Step-Down 2 karena heater menarik ~150 mA |
+| **Sensor** | **HC-SR04** | `TRIG` | **GPIO 16** | **5V Step-Down 2** | Langsung ke `GPIO 16`, output pulsa pemicu `10 µs` |
+| **Sensor** | **HC-SR04** | `ECHO` | **GPIO 17** | **5V Step-Down 2** | Langsung ke `GPIO 17` tanpa resistor eksternal, membaca durasi pulsa pantulan |
 | **Motor** | **Driver L298N** | `ENA` | **GPIO 25** | **12V Murni (`VMS`)** | Lepas jumper ENA bawaan L298N agar bisa menerima PWM kecepatan PID |
 | **Motor** | **Driver L298N** | `IN1` | **GPIO 26** | **12V Murni (`VMS`)** | Maju = `HIGH`, Rem Dinamis = `HIGH`, Berhenti bebas = `LOW` |
 | **Motor** | **Driver L298N** | `IN2` | **GPIO 27** | **12V Murni (`VMS`)** | Maju = `LOW`, Rem Dinamis = `HIGH`, Berhenti bebas = `LOW` |
@@ -141,19 +141,16 @@ Baris paling atas (pinggir luar PCB), dihitung dari KIRI ke KANAN:
 
 ---
 
-## 4. Rangkaian Pelindung Wajib (Voltage Divider HC-SR04 & Resistor LED)
+## 4. Rangkaian Resistor LED & Relay Kontak NC Kipas
 
-### A. Voltage Divider `ECHO` HC-SR04 (`5V → 3.33V`)
+### A. Rangkaian Resistor Pembatas Arus LED (Khusus LED Saja)
+Seluruh sensor (`HC-SR04`, `DHT22`, `MQ-2`) disambung **langsung** ke pin ESP32 tanpa resistor eksternal. Resistor hanya dipasang seri pada **LED Hijau** dan **LED Merah** untuk membatasi arus output pin GPIO 3.3V:
+
 ```mermaid
 flowchart LR
-    ECHO["HC-SR04 Pin ECHO (5V)"] --> R1["Resistor 1 kOhm"]
-    R1 --> NODE(("Titik Tengah<br/>3.33V Aman"))
-    NODE --> GPIO17["ESP32 GPIO 17 (Input)"]
-    NODE --> R2["Resistor 2 kOhm"]
-    R2 --> GND["Common GND (0V)"]
+    G13["ESP32 GPIO 13"] --> RG["Resistor 220-330 Ohm"] --> LEDG["LED Hijau (VALID)"] --> GND["Common GND (0V)"]
+    G14["ESP32 GPIO 14"] --> RR["Resistor 220-330 Ohm"] --> LEDR["LED Merah (INVALID)"] --> GND
 ```
-Rumus pembagi tegangan:
-$$V_{out} = 5\text{ V} \times \frac{2\text{ k}\Omega}{1\text{ k}\Omega + 2\text{ k}\Omega} = 3.33\text{ V}$$
 
 ### B. Rangkaian Relay Kontak NC untuk 2 Kipas 12V
 ```mermaid
@@ -177,5 +174,5 @@ flowchart LR
    - Step-Down 2 = `5.00V`
 2. **Pastikan jumper `ENA` pada modul L298N sudah dicabut** (diganti kabel ke `GPIO 25`).
 3. **Pastikan `GND` dari Adaptor 12V, kedua Step-Down, L298N, ESP32, dan Pin 6 Raspi terhubung satu bus** (cek kontinuitas dengan buzzer multimeter).
-4. **Pastikan `ECHO` HC-SR04 melewati voltage divider** sebelum masuk `GPIO 17`.
+4. **Pastikan LED Hijau (`GPIO 13`) & LED Merah (`GPIO 14`) memakai resistor seri `220–330 Ω` ke GND** (sensor `HC-SR04`, `DHT22`, `MQ-2` langsung tanpa resistor tambahan).
 5. **Cek arah silang UART2:** `D33 → Pin 10` dan `D32 ← Pin 8` (bukan lurus).

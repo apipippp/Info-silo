@@ -44,7 +44,7 @@ flowchart LR
 | No | Dokumen | Fokus Bahasan |
 |:---:|---|---|
 | **1** | [01 — Hardware & Komponen](01-hardware-dan-komponen/README.md) | Daftar komponen & fungsi, alasan pakai **ESP32 + Raspberry Pi** (kenapa tidak full Raspi / bukan over-engineering), peran **2 Step-Down**, jenis pin (**Digital, Analog ADC, PWM, I2C SDA/SCL, UART2**), dan karakteristik pin ESP32 |
-| **2** | [02 — Wiring & Distribusi Daya](02-wiring-dan-power/README.md) | Skema & tabel wiring lengkap seluruh sensor, aktuator, LCD, LED, dan UART2 silang ke Raspi 3; peta lengkap **Rel 12V + Step-Down 1 + Step-Down 2 + Common Ground**; voltage divider HC-SR04 |
+| **2** | [02 — Wiring & Distribusi Daya](02-wiring-dan-power/README.md) | Skema & tabel wiring lengkap seluruh sensor, aktuator, LCD, LED, dan UART2 silang ke Raspi 3; peta lengkap **Rel 12V + Step-Down 1 + Step-Down 2 + Common Ground**; rangkaian resistor LED & relay NC |
 | **3** | [03 — Sistem Komunikasi](03-sistem-komunikasi/README.md) | Alur data dari akuisisi sensor → ESP32 → UART2 → Raspi → MQTT → Go API → SQLite → Web, plus jalur balik perintah kontrol dari Web sampai aktuator bergerak, lengkap dengan format JSON aktual |
 | **4** | [04 — Web, API, MQTT & Database](04-web-api-mqtt-database/README.md) | Peta semua **Port** (VPS & Raspi), matriks **MQTT Topics** (Publisher vs Subscriber), daftar lengkap **Library/Package** (Go, PHP, JS), seluruh endpoint REST API, dan **Skema Database SQLite + ER Diagram** |
 | **5** | [05 — Deteksi Objek & QR Vision](05-deteksi-objek-dan-qr/README.md) | Library & plugin vision (`OpenCV`, `NumPy`, `pyzbar`, `v4l2-ctl`), cara kerja kamera mengenali barang vs sabuk kosong/tangan/silau senter, pipeline decoding QR multi-tahap, aturan validasi batch kopi, & komunikasi state ke ESP32/MQTT |

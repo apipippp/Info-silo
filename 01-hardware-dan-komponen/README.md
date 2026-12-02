@@ -106,7 +106,7 @@ Tidak semua pin ESP32 boleh dipakai sembarangan. Berikut aturan dan fungsi tiap 
 | **GPIO 34** | Sensor Gas `MQ-2` (`A0`) | **Analog (ADC1_CH6)** | **Input-Only** | Membaca tegangan kontinu `0–3.3V` menjadi angka digital `0–4095` (12-bit, `ADC_11db`) |
 | **GPIO 4** | Sensor `DHT22` (`DATA`) | **Digital (1-Wire)** | Bidir | Protokol digital berbasis lebar pulsa mikrodetik untuk suhu & kelembapan |
 | **GPIO 16** | `HC-SR04` (`TRIG`) | **Digital** | Output | Mengirim pulsa `HIGH` tepat `10 µs` untuk memancarkan gelombang ultrasonik 40 kHz |
-| **GPIO 17** | `HC-SR04` (`ECHO`) | **Digital** | Input | Mengukur durasi pulsa pantulan (`pulseIn`, timeout `12000 µs`). **Wajib voltage divider 5V → 3.3V!** |
+| **GPIO 17** | `HC-SR04` (`ECHO`) | **Digital** | Input | Mengukur durasi pulsa pantulan (`pulseIn`, timeout `12000 µs`), terhubung langsung tanpa resistor eksternal |
 | **GPIO 25** | `L298N` (`ENA`) | **PWM (Digital Termodulasi)** | Output | Mengatur kecepatan motor konveyor (`analogWrite` 0–255; aktif di 62–125, rem 255) |
 | **GPIO 26** | `L298N` (`IN1`) | **Digital** | Output | Kontrol arah H-Bridge: Maju (`IN1=1, IN2=0`), Rem (`1, 1`), Lepas (`0, 0`) |
 | **GPIO 27** | `L298N` (`IN2`) | **Digital** | Output | Pasangan `IN1` untuk arah & pengereman dinamis motor DC |
@@ -136,8 +136,7 @@ Tidak semua pin ESP32 boleh dipakai sembarangan. Berikut aturan dan fungsi tiap 
    - **PWM (*Pulse Width Modulation*):** Sinyal digital yang dinyalakan-matikan sangat cepat (*duty cycle*). Untuk motor DC (`L298N ENA`), duty cycle 0–255 mengatur tegangan rata-rata sehingga kecepatan motor bisa melambat halus. Untuk servo (`SG90`), lebar pulsa `500–2400 µs` dalam periode `20 ms` (`50 Hz`) menentukan sudut putaran `0°–180°`.
    - **Urutan Alokasi Timer PWM di Firmware:** Di `setup()`, `ESP32PWM::allocateTimer(0..3)` dan `servo.attach()` **sengaja dipanggil sebelum `analogWrite(ENA)`** agar timer 50 Hz servo tidak berebut kanal LEDC dengan PWM motor L298N.
 
-4. **Level Tegangan 3.3V ESP32 vs Periferal 5V (Peringatan Fisik):**
-   - ESP32 adalah mikrokontroler **3.3V logic** (pin GPIO **tidak 5V-tolerant**).
-   - Pin **`ECHO` HC-SR04** mengeluarkan pulsa `5V` → **wajib melewati Voltage Divider (`1 kΩ` + `2 kΩ`)** agar turun menjadi `~3.33V` sebelum masuk ke `GPIO 17`.
-   - Pin **UART Raspberry Pi 3** dan **ESP32** sama-sama **3.3V logic** → bisa langsung disambung silang (`D33 → Pin 10`, `D32 ← Pin 8`) tanpa level shifter.
-   - Pin **`A0` MQ-2** perlu dikalibrasi potensiometernya atau dicek agar keluaran analog normal tetap berada dalam rentang aman `<= 3.3V` (`ADC_11db` membaca hingga ~3.1–3.3V).
+4. **Penggunaan Resistor & Level Tegangan pada Rig:**
+   - Pada rig ini, **tidak ada sensor yang memakai resistor eksternal** — `HC-SR04` (`TRIG`/`ECHO`), `DHT22` (`DATA`, modul dengan pull-up bawaan), dan `MQ-2` (`A0`) semuanya dihubungkan **langsung** ke pin GPIO ESP32.
+   - **Satu-satunya komponen yang memakai resistor eksternal adalah LED Hijau (`GPIO 13`) dan LED Merah (`GPIO 14`)**, masing-masing dipasang seri resistor **`220–330 Ω`** ke `GND` untuk membatasi arus LED agar pin GPIO ESP32 (maks ~12–20 mA aman) tidak kelebihan beban.
+   - Pin **UART Raspberry Pi 3** dan **ESP32** sama-sama bekerja di **3.3V logic**, sehingga bisa langsung disambung silang (`D33 → Pin 10`, `D32 ← Pin 8`) tanpa level shifter.
