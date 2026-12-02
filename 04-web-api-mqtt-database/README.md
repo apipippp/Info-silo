@@ -8,6 +8,8 @@ Dokumen ini membedah seluruh lapisan perangkat lunak sisi server & web pada repo
 
 Frontend memakai **PHP Native 8.4** (tanpa Laravel, tanpa Composer, tanpa `vendor/`) yang melayani kerangka HTML dan aset terisolasi per modul, sedangkan seluruh data real-time, autentikasi JWT, MQTT, dan database ditangani oleh **Go Fiber v3 API**.
 
+> **Arsitektur Terpusat di VPS:** Seluruh layanan web dashboard (`http://43.173.26.42:8085/`), Go API, database SQLite, dan broker MQTT Mosquitto berjalan **100% di VPS**. Tidak ada web dashboard lokal di Raspberry Pi 3 — Raspi hanya menjalankan `raspi_qr_bridge.py` sebagai bridge kamera/QR + UART2 + klien MQTT ke VPS.
+
 ```mermaid
 flowchart TB
     CLIENT["Browser Operator<br/>http://43.173.26.42:8085/"]
@@ -42,9 +44,8 @@ flowchart TB
 | **`80`** | VPS `43.173.26.42` | **Nginx (`silo`)** | Publik (`server_name silo.tekkoma24.web.id`) | Vhost siap pakai jika DNS subdomain `silo.tekkoma24.web.id` diarahkan ke VPS |
 | **`3000`** | VPS `43.173.26.42` | **`silo-api.service` (Go Fiber v3)** | Internal (`127.0.0.1:3000`, diakses lewat Nginx `/api/`) | Seluruh endpoint REST API, JWT auth, SQLite reader/writer, & MQTT client |
 | **`1883`** | VPS `43.173.26.42` | **`mosquitto.service` (MQTT)** | Publik (`0.0.0.0:1883`, UFW ALLOW, **`allow_anonymous false`**) | Broker pesan dua arah antara Raspberry Pi 3 dan `silo-api` (wajib username `silo` + password) |
-| **`5000`** | Raspi 3 / Tunnel VPS | **`silo-bridge.service` (Python HTTP)** | Lokal Raspi `:5000` → di-forward ke `127.0.0.1:5000` VPS via SSH Tunnel | Live stream MJPEG `/video_feed` & status kamera `/api/status` (diakses web lewat `/cam/`) |
+| **`5000`** | Raspi 3 → Tunnel VPS | **`silo-bridge.service` (Python Stream)** | Internal Raspi `:5000` → di-forward ke `127.0.0.1:5000` VPS via SSH Tunnel | Hanya menyuplai raw stream MJPEG `/video_feed` & `/api/status` untuk halaman `/kamera` di Web VPS (melalui Nginx `/cam/`) |
 | **`8443`** | VPS `43.173.26.42` | **Jenderal Panel** | Publik HTTPS | Panel administrasi server VPS (terpisah dari aplikasi Silo) |
-| **`8000`** | Laptop Lokal *(Dev)* | `php -S 0.0.0.0:8000 web/index.php` | Lokal development | Server PHP bawaan saat pengembangan di laptop |
 
 ---
 

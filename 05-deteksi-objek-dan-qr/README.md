@@ -14,7 +14,7 @@ Dokumen ini menjelaskan cara kerja lengkap modul Computer Vision pada [`apipippp
 | **`v4l2-ctl`** | `v4l-utils` | Mengunci parameter hardware kamera UVC di Linux secara langsung: mematikan `focus_automatic_continuous=0`, mengatur `focus_absolute=301`, `brightness=4`, `contrast=13`, `sharpness=11` |
 | **PySerial (`serial`)** | `python3-serial` | Komunikasi serial dua arah **UART2 (`/dev/serial0`, 115200 bps)** dengan ESP32 |
 | **Paho MQTT (`paho.mqtt.client`)** | `python3-paho-mqtt` | Publish telemetri & hasil scan QR (+ snapshot base64 JPEG) ke broker Mosquitto VPS, serta subscribe perintah kontrol web |
-| **`ThreadingHTTPServer`** | Built-in Python | Server HTTP port `5000` untuk live stream MJPEG (`/video_feed`), status JSON (`/api/status` dengan CORS), dan tombol kalibrasi/fokus kamera |
+| **`ThreadingHTTPServer`** | Built-in Python | Endpoint internal port `5000` khusus feed live MJPEG (`/video_feed`) & status kamera JSON (`/api/status` dengan CORS) untuk di-proxy ke halaman `/kamera` di Web VPS via Reverse SSH Tunnel |
 
 ---
 

@@ -23,7 +23,7 @@ flowchart TB
         subgraph SBC["Raspberry Pi 3 — Vision & Network Plane"]
             S1["CPU Quad-Core + RAM 1 GB<br/>OpenCV Lab/HSV + Sobel + pyzbar QR"]
             S2["USB Host + V4L2<br/>Kamera USB 640x360 MJPG 30 FPS"]
-            S3["Jaringan & Buffering<br/>MQTT TLS/Auth + MJPEG Server :5000"]
+            S3["Jaringan & Buffering<br/>MQTT Auth :1883 + Stream Kamera :5000"]
             S4["Linux Non-RTOS<br/>Tidak cocok untuk pulsa mikrodetik"]
         end
     end
