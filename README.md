@@ -34,7 +34,7 @@ flowchart LR
     ESP <-->|"UART2 PL011 115200 bps<br/>TELEM · SCAN_REQ · CMD"| BRIDGE
     BRIDGE <-->|"MQTT Pub/Sub QoS 1<br/>Telemetri · QR+Foto · Kontrol"| MQTT
     BRIDGE -.->|"Reverse SSH Tunnel :5000<br/>MJPEG /cam/"| PHP
-    PHP <-->|"HTTP / REST JWT"| USER
+    PHP <-->|"HTTP / REST JSON"| USER
 ```
 
 ---

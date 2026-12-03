@@ -22,8 +22,8 @@ flowchart LR
 
     subgraph HOP3["Hop 3: Lokal Server VPS & Browser"]
         BROKER <-->|"MQTT Loopback 127.0.0.1:1883"| GO["Go Fiber API :3000<br/>+ SQLite WAL"]
-        GO <-->|"HTTP REST + JWT Bearer"| NGINX
-        PHP["Native PHP 8.4-FPM"] <-->|"Server-to-Server Token"| GO
+        GO <-->|"HTTP REST JSON"| NGINX
+        PHP["Native PHP 8.4-FPM"] <-->|"HTML & Aset"| NGINX
         NGINX <-->|"HTTP /api/, /cam/, HTML"| WEB["Browser Operator"]
     end
 ```
@@ -34,7 +34,7 @@ flowchart LR
 | **1b** | ESP32 ↔ Raspi 3 | **UART2 PL011 (`115200 bps`, 8N1)** | **NDJSON** (1 objek JSON diakhiri `\n`) | `TELEM` tiap `500 ms`; `SCAN_REQ` / `CMD` berbasis event |
 | **2a** | Raspi 3 ↔ VPS | **MQTT TCP `:1883` (`QoS 1`, user/pass)** | JSON UTF-8 (+ `snapshot_b64` JPEG untuk scan valid) | Telemetri di-throttle `2 detik`; Scan & Kontrol real-time |
 | **2b** | Raspi 3 → VPS *(Live Cam)* | **Reverse SSH Tunnel (`-R 5000:127.0.0.1:5000`)** | HTTP MJPEG (`multipart/x-mixed-replace`) & `/api/status` | On-demand saat tab `/kamera` dibuka |
-| **3** | VPS ↔ Browser | **HTTP REST + JWT Bearer** via Nginx | JSON API (`/api/*`) + HTML PHP Native | Polling dashboard berkala & POST `/api/kontrol` saat tombol diklik |
+| **3** | VPS ↔ Browser | **HTTP REST JSON** via Nginx | JSON API (`/api/*`) + HTML PHP Native | Polling dashboard berkala & POST `/api/kontrol` saat tombol diklik |
 
 ---
 
@@ -66,7 +66,7 @@ sequenceDiagram
     end
 
     loop Polling UI Ringkasan / Kendali
-        WEB->>GO: GET /api/telemetri/terbaru (Header: Authorization Bearer JWT)
+        WEB->>GO: GET /api/telemetri/terbaru
         GO-->>WEB: JSON sensor terbaru + batas threshold + ringkasan batch
     end
 ```
@@ -150,7 +150,7 @@ sequenceDiagram
     participant RPI as Raspi 3 (MqttBridge._on_message)
     participant ESP as ESP32 (processRaspiMessage)
 
-    WEB->>GO: POST /api/kontrol (Bearer JWT)<br/>{"fan":"ON"} atau {"mode":"AUTO"} atau {"reject":"PUSH"}
+    WEB->>GO: POST /api/kontrol<br/>{"fan":"ON"} atau {"mode":"AUTO"} atau {"reject":"PUSH"}
     GO->>GO: Validasi field (mode/fan/vent/conveyor/reject)
     GO->>MQTT: PUBLISH silo/scm/telemetry/control (QoS 1)
     GO-->>WEB: HTTP 200 {"pesan":"Perintah terkirim"}
