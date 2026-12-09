@@ -16,12 +16,12 @@ flowchart LR
     end
 
     subgraph HOP2["Hop 2: Jaringan Internet / WAN"]
-        RPI <-->|"MQTT TCP :1883 (QoS 1 + Auth)<br/>JSON Telemetri, Scan+Foto, Kontrol"| BROKER["Mosquitto Broker<br/>VPS 43.173.26.42"]
-        RPI -.->|"Reverse SSH Tunnel<br/>127.0.0.1:5000 (Opsional Live Cam)"| NGINX["Nginx VPS<br/>:8085 / :80"]
+        RPI <-->|"MQTT TCP :1883 (QoS 1)<br/>JSON Telemetri, Scan+Foto, Kontrol"| BROKER["HiveMQ Public Broker<br/>broker.hivemq.com:1883"]
+        RPI -.->|"Reverse SSH Tunnel<br/>127.0.0.1:5000 (Live Cam)"| NGINX["Nginx VPS<br/>:8085"]
     end
 
-    subgraph HOP3["Hop 3: Lokal Server VPS & Browser"]
-        BROKER <-->|"MQTT Loopback 127.0.0.1:1883"| GO["Go Fiber API :3000<br/>+ SQLite WAL"]
+    subgraph HOP3["Hop 3: Server VPS & Browser"]
+        BROKER <-->|"MQTT TCP :1883 (QoS 1)"| GO["Go Fiber API :3000<br/>+ SQLite WAL"]
         GO <-->|"HTTP REST JSON"| NGINX
         PHP["Native PHP 8.4-FPM"] <-->|"HTML & Aset"| NGINX
         NGINX <-->|"HTTP /api/, /cam/, HTML"| WEB["Browser Operator"]
@@ -32,7 +32,7 @@ flowchart LR
 |:---:|---|---|---|---|
 | **1a** | Sensor → ESP32 | ADC 12-bit, 1-Wire, Pulse Width | Nilai fisik mentah → difilter (EMA / Median-5) | MQ-2 `100 ms`, HC-SR04 `60 ms`, DHT22 `2000 ms` |
 | **1b** | ESP32 ↔ Raspi 3 | **UART2 PL011 (`115200 bps`, 8N1)** | **NDJSON** (1 objek JSON diakhiri `\n`) | `TELEM` tiap `500 ms`; `SCAN_REQ` / `CMD` berbasis event |
-| **2a** | Raspi 3 ↔ VPS | **MQTT TCP `:1883` (`QoS 1`, user/pass)** | JSON UTF-8 (+ `snapshot_b64` JPEG untuk scan valid) | Telemetri di-throttle `2 detik`; Scan & Kontrol real-time |
+| **2a** | Raspi 3 ↔ HiveMQ ↔ VPS | **MQTT TCP `:1883` (`QoS 1`, `broker.hivemq.com`)** | JSON UTF-8 (+ `snapshot_b64` JPEG untuk scan valid) | Telemetri di-throttle `2 detik`; Scan & Kontrol real-time |
 | **2b** | Raspi 3 → VPS *(Live Cam)* | **Reverse SSH Tunnel (`-R 5000:127.0.0.1:5000`)** | HTTP MJPEG (`multipart/x-mixed-replace`) & `/api/status` | On-demand saat tab `/kamera` dibuka |
 | **3** | VPS ↔ Browser | **HTTP REST JSON** via Nginx | JSON API (`/api/*`) + HTML PHP Native | Polling dashboard berkala & POST `/api/kontrol` saat tombol diklik |
 
@@ -45,7 +45,7 @@ sequenceDiagram
     participant SENS as Sensor (DHT22/MQ-2/HC-SR04)
     participant ESP as ESP32 Firmware
     participant RPI as Raspi 3 (uart_worker + MqttBridge)
-    participant MQTT as Mosquitto VPS (:1883)
+    participant MQTT as HiveMQ (:1883)
     participant GO as Go API (ingest + SQLite)
     participant WEB as Browser Dashboard
 
@@ -107,7 +107,7 @@ sequenceDiagram
 sequenceDiagram
     participant ESP as ESP32 (PID Conveyor)
     participant RPI as Raspi 3 (Kamera + QR)
-    participant MQTT as Mosquitto VPS
+    participant MQTT as HiveMQ (:1883)
     participant GO as Go API + SQLite + Snapshots
 
     Note over ESP: Barang masuk <= 17.5 cm -> jeda 2 dtk -> PID maju ke 20.5 cm -> Rem 180 ms
@@ -146,7 +146,7 @@ sequenceDiagram
     participant WEB as Browser (/kendali)
     participant PHP as Nginx + PHP Native
     participant GO as Go API (kendali/go/handler.go)
-    participant MQTT as Mosquitto VPS (:1883)
+    participant MQTT as HiveMQ (:1883)
     participant RPI as Raspi 3 (MqttBridge._on_message)
     participant ESP as ESP32 (processRaspiMessage)
 

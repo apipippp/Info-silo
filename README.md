@@ -21,11 +21,11 @@ flowchart LR
         CAM --> BRIDGE
     end
 
+    MQTT["HiveMQ Public Broker<br/>broker.hivemq.com:1883"]
+
     subgraph CLOUD["Layer Server — VPS 43.173.26.42"]
-        MQTT["Mosquitto Broker<br/>TCP :1883 (Auth)"]
         API["Go Fiber v3 API<br/>:3000 + SQLite WAL"]
-        PHP["Native PHP 8.4 + Nginx<br/>:8085 / :80"]
-        MQTT <--> API
+        PHP["Native PHP 8.4 + Nginx<br/>:8085"]
         API <--> PHP
     end
 
@@ -33,6 +33,7 @@ flowchart LR
 
     ESP <-->|"UART2 PL011 115200 bps<br/>TELEM · SCAN_REQ · CMD"| BRIDGE
     BRIDGE <-->|"MQTT Pub/Sub QoS 1<br/>Telemetri · QR+Foto · Kontrol"| MQTT
+    MQTT <-->|"MQTT Pub/Sub QoS 1"| API
     BRIDGE -.->|"Reverse SSH Tunnel :5000<br/>MJPEG /cam/"| PHP
     PHP <-->|"HTTP / REST JSON"| USER
 ```
@@ -56,5 +57,5 @@ flowchart LR
 | Komponen | Repositori GitHub | Isi |
 |---|---|---|
 | **Web & API** | [`apipippp/SiloWeb-Go`](https://github.com/apipippp/SiloWeb-Go) | Backend Go (`Fiber v3` + `SQLite` + `Paho MQTT`) & Frontend Native PHP (Vertical Slice) |
-| **Edge Raspberry Pi** | [`apipippp/Silo-raspi-clean`](https://github.com/apipippp/Silo-raspi-clean) | `raspi_qr_bridge.py`, model background `conveyor_bg.npz`, `silo-bridge.service` |
+| **Edge Raspberry Pi** | [`apipippp/Silo-raspi-clean`](https://github.com/apipippp/Silo-raspi-clean) | `raspi_qr_bridge.py`, model background `conveyor_bg.npz`, `silo-bridge.service`, `silo-cam-vps.service` |
 | **Firmware ESP32** | [`apipippp/Silo-esp-clean`](https://github.com/apipippp/Silo-esp-clean) | `esp32_silo_raspi.ino` (PID Conveyor + Anti-Stall + Lingkungan Silo + LCD I2C + UART2) |

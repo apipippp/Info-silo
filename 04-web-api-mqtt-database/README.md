@@ -8,28 +8,28 @@ Dokumen ini membedah seluruh lapisan perangkat lunak sisi server & web pada repo
 
 Frontend memakai **PHP Native 8.4** (tanpa Laravel, tanpa Composer, tanpa `vendor/`) yang melayani kerangka HTML dan aset terisolasi per modul, sedangkan seluruh data real-time, MQTT, dan database ditangani oleh **Go Fiber v3 API**.
 
-> **Arsitektur Terpusat di VPS:** Seluruh layanan web dashboard (`http://43.173.26.42:8085/`), Go API, database SQLite, dan broker MQTT Mosquitto berjalan **100% di VPS**. Tidak ada web dashboard lokal di Raspberry Pi 3 — Raspi hanya menjalankan `raspi_qr_bridge.py` sebagai bridge kamera/QR + UART2 + klien MQTT ke VPS.
+> **Arsitektur Terpusat di VPS + HiveMQ:** Seluruh layanan web dashboard (`http://43.173.26.42:8085/`), Go API, dan database SQLite berjalan **100% di VPS**, sementara broker pesan MQTT memakai **HiveMQ (`tcp://broker.hivemq.com:1883`)**. Tidak ada web dashboard lokal di Raspberry Pi 3 — Raspi hanya menjalankan `raspi_qr_bridge.py` (`silo-bridge.service`) dan Reverse SSH Tunnel (`silo-cam-vps.service`) ke VPS.
 
 ```mermaid
 flowchart TB
     CLIENT["Browser Operator<br/>http://43.173.26.42:8085/"]
+    BROKER["HiveMQ Public Broker<br/>broker.hivemq.com:1883"]
 
     subgraph VPS["VPS Ubuntu — 43.173.26.42"]
-        NGINX["Nginx Reverse Proxy<br/>Listen :8085 & :80"]
+        NGINX["Nginx Reverse Proxy<br/>Listen :8085"]
         FPM["PHP 8.4-FPM<br/>Unix Socket -> web/index.php"]
         GO["silo-api (Go Fiber v3)<br/>127.0.0.1:3000"]
         SQLITE[("SQLite WAL<br/>data/silo.db + data/snapshots/")]
-        MOSQ["Mosquitto MQTT Broker<br/>0.0.0.0:1883 (Auth)"]
 
         NGINX -->|"/ , /riwayat , /kendali , /kamera , /assets/*"| FPM
         NGINX -->|"/api/*"| GO
         NGINX -->|"/cam/* (proxy_buffering off)"| TUNNEL["127.0.0.1:5000<br/>(Reverse SSH Tunnel dari Raspi)"]
         GO <--> SQLITE
-        GO <-->|"Subscribe & Publish (127.0.0.1:1883)"| MOSQ
     end
 
-    RPI["Raspberry Pi 3<br/>raspi_qr_bridge.py"] <-->|"TCP :1883 (MQTT Auth)"| MOSQ
-    RPI -.->|"SSH -R 5000:127.0.0.1:5000"| TUNNEL
+    RPI["Raspberry Pi 3<br/>raspi_qr_bridge.py"] <-->|"TCP :1883 (QoS 1)"| BROKER
+    GO <-->|"Subscribe & Publish (TCP :1883)"| BROKER
+    RPI -.->|"SSH -R 127.0.0.1:5000:127.0.0.1:5000"| TUNNEL
     CLIENT <--> NGINX
 ```
 
@@ -42,20 +42,20 @@ flowchart TB
 | **`8085`** | VPS `43.173.26.42` | **Nginx (`silo`)** | Publik (`0.0.0.0:8085`, UFW ALLOW) | Pintu masuk utama web dashboard via IP publik (`http://43.173.26.42:8085/`) — dipisah dari `:8090` milik proyek lain |
 | **`80`** | VPS `43.173.26.42` | **Nginx (`silo`)** | Publik (`server_name silo.tekkoma24.web.id`) | Vhost siap pakai jika DNS subdomain `silo.tekkoma24.web.id` diarahkan ke VPS |
 | **`3000`** | VPS `43.173.26.42` | **`silo-api.service` (Go Fiber v3)** | Internal (`127.0.0.1:3000`, diakses lewat Nginx `/api/`) | Seluruh endpoint REST API, SQLite reader/writer, & MQTT client |
-| **`1883`** | VPS `43.173.26.42` | **`mosquitto.service` (MQTT)** | Publik (`0.0.0.0:1883`, UFW ALLOW, **`allow_anonymous false`**) | Broker pesan dua arah antara Raspberry Pi 3 dan `silo-api` (wajib username `silo` + password) |
-| **`5000`** | Raspi 3 → Tunnel VPS | **`silo-bridge.service` (Python Stream)** | Internal Raspi `:5000` → di-forward ke `127.0.0.1:5000` VPS via SSH Tunnel | Hanya menyuplai raw stream MJPEG `/video_feed` & `/api/status` untuk halaman `/kamera` di Web VPS (melalui Nginx `/cam/`) |
+| **`1883`** | Cloud `broker.hivemq.com` | **HiveMQ Public Broker (MQTT)** | Publik (`tcp://broker.hivemq.com:1883`) | Broker pesan dua arah antara Raspberry Pi 3 (`raspi-bridge-*`) dan `silo-api` (`silo-backend-*`) |
+| **`5000`** | Raspi 3 → Tunnel VPS | **`silo-bridge.service` + `silo-cam-vps.service`** | Internal Raspi `:5000` → di-forward ke `127.0.0.1:5000` VPS via Reverse SSH Tunnel | Hanya menyuplai raw stream MJPEG `/video_feed` & `/api/status` untuk halaman `/kamera` di Web VPS (melalui Nginx `/cam/`) |
 | **`8443`** | VPS `43.173.26.42` | **Jenderal Panel** | Publik HTTPS | Panel administrasi server VPS (terpisah dari aplikasi Silo) |
 
 ---
 
 ## 3. Peta Lengkap MQTT Topics (Publisher, Subscriber, & Lokasi)
 
-Broker berjalan di **VPS `43.173.26.42:1883`** (`Mosquitto 2.0.22`) dengan autentikasi password (`/etc/mosquitto/passwd`, `allow_anonymous false`).
+Broker menggunakan **HiveMQ publik (`tcp://broker.hivemq.com:1883`)** dengan Client ID dinamis di kedua sisi (`raspi-bridge-<rand>` dan `silo-backend-<rand>`).
 
 ```mermaid
 flowchart LR
     RPI["Raspberry Pi 3<br/>raspi_qr_bridge.py<br/>(Paho Python)"]
-    BROKER(("Mosquitto Broker<br/>VPS :1883"))
+    BROKER(("HiveMQ Broker<br/>broker.hivemq.com:1883"))
     API["VPS Go API<br/>silo-web-go/core/mqtt<br/>(Paho Go)"]
 
     RPI -->|"PUBLISH (QoS 1, tiap 2 dtk)<br/>silo/scm/telemetry/data"| BROKER
@@ -83,7 +83,7 @@ flowchart LR
 |---|---|---|
 | **`github.com/gofiber/fiber/v3`** | `v3.7.0` | Framework HTTP REST API cepat + middleware CORS |
 | **`modernc.org/sqlite`** | `v1.62.0` | Driver SQLite murni Go (*pure Go*, **tanpa CGO** — mudah cross-compile Windows/Linux/ARM64) |
-| **`github.com/eclipse/paho.mqtt.golang`** | `v1.5.1` | Klien MQTT dengan auto-reconnect & re-subscribe otomatis ke Mosquitto |
+| **`github.com/eclipse/paho.mqtt.golang`** | `v1.5.1` | Klien MQTT dengan auto-reconnect & re-subscribe otomatis ke HiveMQ |
 | Standard library Go (`database/sql`, `encoding/base64`, `encoding/json`, `time/tzdata`) | Built-in | Koneksi DB, decode snapshot JPEG base64, zona waktu `Asia/Jakarta` embedded |
 
 ### B. Frontend PHP Native & Browser
